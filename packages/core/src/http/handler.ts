@@ -7,16 +7,16 @@ import {
   type ManagementRequest,
   type ManagementResponse,
 } from '@cronzivo/contract';
-import { audienceOf } from './config';
-import type { CronManager, CronzivoLogger } from './manager';
-import { verifyBearerToken } from './token';
-import { sanitizeText } from './util';
+import { audienceOf } from '../config/config';
+import type { CronManager, CronzivoLogger } from '../runtime/manager';
+import { verifyBearerToken } from '../security/token';
+import { sanitizeText } from '../util';
 import {
   confirmationRequired,
   CronzivoError,
   payloadTooLarge,
   validationError,
-} from './errors';
+} from '../errors';
 
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9._:-]{1,128}$/;
 

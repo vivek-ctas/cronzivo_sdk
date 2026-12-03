@@ -31,16 +31,16 @@ import {
   CronValidationError,
   nextRunDate,
   nextRunDates,
-} from './cron';
+} from '../cron/cron';
 import {
   CronzivoError,
   capabilityNotSupported,
   jobNotFound,
   mapCronValidation,
   validationError,
-} from './errors';
+} from '../errors';
 import { CronSchedulerAdapter } from './scheduler';
-import { sanitizeText, summaryOf, toIso } from './util';
+import { sanitizeText, summaryOf, toIso } from '../util';
 
 export interface CronzivoLogger {
   info?(message: string): void;
@@ -292,6 +292,7 @@ export class CronManager {
     }
     this.bulkRunning.clear();
     await this.store.close().catch(() => undefined);
+    this.initPromise = null;
     this.stopping = false;
     this.logger.info('[CRONZIVO] scheduler stopped');
   }

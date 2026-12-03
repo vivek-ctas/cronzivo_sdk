@@ -1,8 +1,8 @@
 import http from 'node:http';
 import https from 'node:https';
 import type { CronzivoConfig } from '@cronzivo/contract';
-import type { CronzivoLogger } from './manager';
-import { sanitizeText } from './util';
+import type { CronzivoLogger } from '../runtime/manager';
+import { sanitizeText } from '../util';
 
 const DELAYS_MS = [2_000, 10_000, 30_000];
 const ATTEMPT_TIMEOUT_MS = 5_000;
