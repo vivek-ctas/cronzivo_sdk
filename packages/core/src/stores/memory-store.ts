@@ -18,8 +18,8 @@ import {
   type WriteAuditInput,
   type WriteLogInput,
 } from '@cronzivo/contract';
-import { validationError } from './errors';
-import { sanitizeText } from './util';
+import { validationError } from '../errors';
+import { sanitizeText } from '../util';
 
 const cloneSchedule = (doc: ScheduleDoc): ScheduleDoc => ({ ...doc });
 const cloneExecution = (doc: ExecutionDoc): ExecutionDoc => ({ ...doc });

@@ -2,7 +2,7 @@ import {
   DEFAULT_BODY_LIMIT_BYTES,
   type CronzivoErrorCode,
 } from '@cronzivo/contract';
-import type { CronValidationError } from './cron';
+import type { CronValidationError } from './cron/cron';
 
 export class CronzivoError extends Error {
   readonly statusCode: number;
