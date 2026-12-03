@@ -1,0 +1,9 @@
+{
+  "name": "@cronzivo/example-express-basic",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@cronzivo/express": "1.0.0",
+    "express": "^5.3.0"
+  }
+}

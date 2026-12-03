@@ -1,0 +1,33 @@
+{
+  "name": "@cronzivo/nest",
+  "version": "1.0.0",
+  "description": "NestJS adapter for CronZivo with fail-open gating and decorators",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "sideEffects": false,
+  "peerDependencies": {
+    "@cronzivo/contract": "^1.0.0",
+    "@cronzivo/core": "^1.0.0",
+    "@cronzivo/express": "^1.0.0",
+    "@nestjs/common": ">=10 <12",
+    "@nestjs/core": ">=10 <12",
+    "reflect-metadata": "^0.2.0",
+    "rxjs": "^7.0.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

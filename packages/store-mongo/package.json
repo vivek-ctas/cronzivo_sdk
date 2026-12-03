@@ -1,0 +1,31 @@
+{
+  "name": "@cronzivo/store-mongo",
+  "version": "1.0.0",
+  "description": "MongoDB store for CronZivo with collection/index/TTL parity",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "sideEffects": false,
+  "dependencies": {
+    "mongodb": "^6.20.0"
+  },
+  "peerDependencies": {
+    "@cronzivo/contract": "^1.0.0",
+    "@cronzivo/core": "^1.0.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
