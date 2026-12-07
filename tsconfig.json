@@ -19,14 +19,13 @@
     "sourceMap": true,
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
-    "baseUrl": ".",
     "paths": {
-      "@cronzivo/contract": ["packages/contract/index.ts"],
-      "@cronzivo/core": ["packages/core/index.ts"],
-      "@cronzivo/store-mongo": ["packages/store-mongo/index.ts"],
-      "@cronzivo/express": ["packages/express/index.ts"],
-      "@cronzivo/nest": ["packages/nest/index.ts"],
-      "@cronzivo/next": ["packages/next/index.ts"]
+      "@cronzivo/contract": ["./packages/contract/index.ts"],
+      "@cronzivo/core": ["./packages/core/index.ts"],
+      "@cronzivo/store-mongo": ["./packages/store-mongo/index.ts"],
+      "@cronzivo/express": ["./packages/express/index.ts"],
+      "@cronzivo/nest": ["./packages/nest/index.ts"],
+      "@cronzivo/next": ["./packages/next/index.ts"]
     }
   },
   "include": [
