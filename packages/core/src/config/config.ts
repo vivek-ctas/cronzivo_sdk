@@ -8,6 +8,7 @@ import {
   DEFAULT_TIMEOUT_MS,
   type CronzivoConfig,
   type EnvironmentName,
+  type LogDetailConfig,
 } from '@cronzivo/contract';
 const ENVIRONMENTS: readonly EnvironmentName[] = [
   'DEVELOPMENT',
@@ -58,6 +59,20 @@ const assertStrongKey = (name: string, value: string): void => {
       `${name} must be at least 32 characters and not a placeholder`,
     );
   }
+};
+
+const LOG_DETAIL_VALUES: readonly LogDetailConfig[] = [
+  'auto',
+  'all',
+  'failures',
+  'minimal',
+];
+
+const parseLogDetail = (value: string | undefined): LogDetailConfig => {
+  const normalized = (value || 'auto').trim().toLowerCase();
+  return LOG_DETAIL_VALUES.includes(normalized as LogDetailConfig)
+    ? (normalized as LogDetailConfig)
+    : 'auto';
 };
 
 export interface LoadConfigInput extends Partial<Omit<CronzivoConfig, 'autoConnect'>> {
@@ -122,6 +137,7 @@ export const loadConfig = (input: LoadConfigInput = {}): CronzivoConfig => {
     executionLeaseMs:
       input.executionLeaseMs ?? DEFAULT_EXECUTION_LEASE_MS,
     defaultTimeoutMs: input.defaultTimeoutMs ?? DEFAULT_TIMEOUT_MS,
+    logDetail: input.logDetail ?? parseLogDetail(env.CRONZIVO_LOG_DETAIL),
     autoConnect: {
       enabled: autoConnectEnabled,
       apiUrl:

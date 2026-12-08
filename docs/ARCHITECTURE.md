@@ -9,9 +9,9 @@ The `cronzivo_sdk` repository is a TypeScript monorepo containing 6 npm packages
 | Package | Purpose |
 | :--- | :--- |
 | `@cronzivo/contract` | Shared TypeScript types, constants, error codes, cursor helpers, and test vectors. |
-| `@cronzivo/core` | Cron runtime (`CronManager`), scheduler, distributed lease runner, HTTP route handlers, HMAC auth, config loader, and `MemoryCronStore`. |
+| `@cronzivo/core` | Cron runtime (`CronManager`), scheduler, distributed lease runner, HTTP route handlers, JWT management-token auth (HS256/HKDF-derived key), config loader, and `MemoryCronStore`. |
 | `@cronzivo/store-mongo` | MongoDB implementation of `CronStore` (`MongoCronStore`) with index/TTL management and `{ db }` connection reuse. |
-| `@cronzivo/express` | Express router adapter (`createExpressRouter`) with raw-body capture for HMAC verification. |
+| `@cronzivo/express` | Express router adapter (`createExpressRouter`) that mounts the management routes on an Express app/router. |
 | `@cronzivo/nest` | NestJS integration (`CronzivoModule`, `CronzivoGate`, `@CronzivoJob` decorator). |
 | `@cronzivo/next` | Next.js App Router adapter (`createNextHandler`) for serverless/Next route handlers. |
 
@@ -37,7 +37,7 @@ packages/
 │       ├── http/           # handler.ts, routes.ts
 │       ├── integration/    # auto-connect.ts
 │       ├── runtime/        # manager.ts, runner.ts, scheduler.ts, bulk-queue.ts
-│       ├── security/       # token.ts (HMAC-SHA256 sign/verify)
+│       ├── security/       # token.ts (JWT management token sign/verify)
 │       ├── stores/         # memory-store.ts
 │       └── views/          # view-mappers.ts
 ├── store-mongo/
@@ -64,6 +64,12 @@ packages/
 ## 3. Runtime & Request Flow
 
 1. **Startup:** `CronManager.start()` initializes the `CronStore`, seeds job definitions into `tbl_cron_schedules`, starts the in-memory `CronScheduler`, and runs periodic reconciliation so multi-instance deployments stay in sync.
-2. **Job Execution:** When a timer fires (or a manual `run` command arrives), `runner.ts` acquires a distributed lease (`acquireLease`) in the store, creates an `ExecutionDoc`, captures structured logs, enforces `timeoutMs`, records duration/status (`SUCCESS`, `FAILED`, `TIMED_OUT`), and releases the lease.
-3. **Management HTTP Requests:** Requests from `cronzivo_api` arrive at the adapter (`@cronzivo/express`, `@cronzivo/nest`, or `@cronzivo/next`), pass through `handler.ts` for rate limiting, raw-body SHA-256 + HMAC-SHA256 verification (`X-Cronzivo-Auth`), and route dispatch (`routes.ts`).
+2. **Job Execution & Logging (`runner.ts`, `log-buffer.ts`, `console-capture.ts`):**
+   - When a timer fires (or a manual `run` command arrives), `runner.ts` acquires a distributed lease (`acquireLease`), creates an `ExecutionDoc`, enforces `timeoutMs` (mapped to `FAILED` with a clear `"Job timed out after ..."` message), and releases the lease.
+   - **Logging (`ctx.log`):** Supports both callable `ctx.log(level, msg, data?)` and `ctx.log.info/warn/error/json`.
+   - **`logDetail` policy (`auto` | `all` | `failures` | `minimal`):** `auto` picks `failures` for schedules firing every `<= 5 min` (buffers detail lines in memory and persists them only on `FAILED` or `WARN`/`ERROR`; clean runs keep `job started` + `job completed`) and `all` otherwise. Live tailing works only for `all`.
+   - **`LogBuffer` & `writeLogs`:** Batches up to 25 lines or 1 s (`insertMany` in `@cronzivo/store-mongo`), caps at 500 lines × 2,000 chars per execution (appending `"output truncated at 500 lines"`), and writes `log_lines`, `warn_count`, `error_count` onto the execution doc.
+   - **`captureConsole` (default `false`):** Opt-in per job via `AsyncLocalStorage` (captures `console.log/info/warn/error/debug` for that run; direct `process.stdout` writers like Winston transports are not captured — use `ctx.log`).
+3. **Bulk Queue (`bulk-queue.ts`):** `POST /bulk/run` starts up to `CRONZIVO_BULK_RUN_CONCURRENCY` jobs immediately (`RUNNING`) and queues any remaining jobs (`QUEUED`). As each job finishes (`onBulkComplete`), `drainBulkQueue` automatically starts the next queued job until the queue is empty.
+4. **Management HTTP Requests:** Requests from `cronzivo_panel` arrive directly at the adapter (`@cronzivo/express`, `@cronzivo/nest`, or `@cronzivo/next`) with `Authorization: Bearer <jwt>` (`aud = <PRODUCT_CODE>|<ENVIRONMENT>`), pass through `handler.ts` for rate limiting, HS256 JWT verification (via HKDF-SHA256 derived key), and route dispatch (`routes.ts`).
 

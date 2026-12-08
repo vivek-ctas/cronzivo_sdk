@@ -1,0 +1,46 @@
+name: Publish @cronzivo packages to npm
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js (npm >= 11.5 for OIDC Trusted Publishing)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck, lint, and build
+        run: npm run typecheck && npm run lint && npm run build
+
+      - name: Publish @cronzivo/* workspaces
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          for pkg in contract core store-mongo express nest next; do
+            name=$(node -p "require('./packages/' + process.argv[1] + '/package.json').name" "$pkg")
+            version=$(node -p "require('./packages/' + process.argv[1] + '/package.json').version" "$pkg")
+            if npm view "${name}@${version}" version >/dev/null 2>&1; then
+              echo "Skipping ${name}@${version} (already published)"
+              continue
+            fi
+            echo "Publishing ${name}@${version}..."
+            npm publish "./packages/${pkg}" --access public --provenance
+          done
+

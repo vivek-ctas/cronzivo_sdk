@@ -45,6 +45,10 @@ import {
   logView,
 } from '../views/view-mappers';
 import {
+  acquireConsoleCapture,
+  releaseConsoleCapture,
+} from './console-capture';
+import {
   drainBulkQueue,
   dropQueuedOnShutdown,
   type BulkQueueState,
@@ -85,6 +89,7 @@ export class CronManager {
   private fallback = false;
   private stopping = false;
   private initPromise: Promise<void> | null = null;
+  private consoleCaptureAcquired = false;
 
   constructor(options: CronManagerOptions) {
     this.config = options.config;
@@ -176,6 +181,13 @@ export class CronManager {
       });
     }, this.config.reconcileSec * 1000);
     this.reconcileTimer.unref();
+    if (
+      !this.consoleCaptureAcquired &&
+      [...this.jobs.values()].some((job) => job.captureConsole)
+    ) {
+      acquireConsoleCapture();
+      this.consoleCaptureAcquired = true;
+    }
     this.logger.info(
       `[CRONZIVO] scheduler started (${this.jobs.size} jobs, reconcile ${this.config.reconcileSec}s)`,
     );
@@ -197,6 +209,10 @@ export class CronManager {
     if (this.reconcileTimer) clearInterval(this.reconcileTimer);
     this.reconcileTimer = null;
     this.scheduler.stopAll();
+    if (this.consoleCaptureAcquired) {
+      releaseConsoleCapture();
+      this.consoleCaptureAcquired = false;
+    }
     this.started = false;
     this.disabled = false;
     this.fallback = false;
