@@ -18,7 +18,7 @@ import {
   mintManagementToken,
   verifyManagementToken,
   verifyBearerToken,
-} from '../core/token';
+} from '../core/src/security/token';
 
 const b64url = (value: string | Buffer): string =>
   Buffer.isBuffer(value)

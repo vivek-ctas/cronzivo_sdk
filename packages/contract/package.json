@@ -1,6 +1,6 @@
 {
   "name": "@cronzivo/contract",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "CronZivo Management API v1 contract: constants, types, error codes and frozen token vectors",
   "type": "module",
   "main": "./dist/index.cjs",

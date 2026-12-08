@@ -15,7 +15,7 @@ import {
   assertValidSchedule,
   normalizeCronExpression,
   normalizeTimezone,
-} from './index';
+} from '../index';
 
 const baseConfig = (patch: Partial<CronzivoConfig> = {}): CronzivoConfig => ({
   ...loadConfig({

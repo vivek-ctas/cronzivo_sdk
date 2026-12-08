@@ -1,4 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig, type Options } from 'tsup';
+
+const contractPkg = JSON.parse(
+  readFileSync(new URL('./packages/contract/package.json', import.meta.url), 'utf8'),
+) as { version: string };
 
 const external = [
   '@cronzivo/contract',
@@ -28,6 +33,9 @@ const pkg = (name: string): Options => ({
     target: 'node20',
     platform: 'node',
     external,
+    define: {
+      __CRONZIVO_VERSION__: JSON.stringify(contractPkg.version),
+    },
     outExtension: ({ format }) => ({
       js: format === 'cjs' ? '.cjs' : '.js',
     }),

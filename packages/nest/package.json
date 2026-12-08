@@ -1,6 +1,6 @@
 {
   "name": "@cronzivo/nest",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "NestJS adapter for CronZivo with fail-open gating and decorators",
   "type": "module",
   "main": "./dist/index.cjs",
