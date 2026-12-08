@@ -8,6 +8,11 @@ import type {
   ScheduleDoc,
 } from '@cronzivo/contract';
 import { sanitizeText, summaryOf } from '../util';
+import { runWithConsoleCapture } from './console-capture';
+import {
+  createExecutionLogger,
+  resolveLogDetailPolicy,
+} from './log-buffer';
 
 export interface CronzivoLogger {
   info?(message: string): void;
@@ -146,20 +151,34 @@ export const executeAndFinish = async (
   const controller = new AbortController();
   rc.running.set(job.id, { executionId, controller, bulk });
 
+  const timeoutMs = job.timeoutMs ?? rc.config.defaultTimeoutMs;
+  const timeoutLabel =
+    timeoutMs < 60_000
+      ? `${timeoutMs}ms`
+      : `${Math.max(1, Math.round(timeoutMs / 60_000))} min`;
+  let timeoutHandle: NodeJS.Timeout | undefined;
+
+  const policy = resolveLogDetailPolicy(
+    job,
+    rc.config,
+    job.defaultExpression,
+    job.defaultTimezone,
+  );
+  const execLogger = createExecutionLogger({
+    store: rc.store,
+    onInternalError: (msg) => rc.logger.error(msg),
+    jobId: job.id,
+    executionId,
+    policy,
+  });
+
   const ctx = {
     jobId: job.id,
     executionId,
     trigger,
     signal: controller.signal,
-    log: (
-      level: 'INFO' | 'WARN' | 'ERROR',
-      message: string,
-      data?: Record<string, unknown>,
-    ) => safeLog(rc.store, rc.logger, job.id, executionId, level, message, data),
+    log: execLogger.log,
   };
-
-  const timeoutMs = job.timeoutMs ?? rc.config.defaultTimeoutMs;
-  let timeoutHandle: NodeJS.Timeout | undefined;
 
   try {
     const existing = await rc.store.listExecutions({
@@ -172,29 +191,39 @@ export const executeAndFinish = async (
     );
     if (current) startedAt = current.started_at;
 
-    await safeLog(rc.store, rc.logger, job.id, executionId, 'INFO', 'job started');
-    const handlerPromise = Promise.resolve().then(() => job.handler(ctx));
+    execLogger.start();
+    const handlerPromise = runWithConsoleCapture(
+      Boolean(job.captureConsole),
+      (level, message) => {
+        void execLogger.log(level, message);
+      },
+      () => Promise.resolve().then(() => job.handler(ctx)),
+    );
     const timeoutPromise = new Promise<never>((_, reject) => {
       timeoutHandle = setTimeout(() => {
         controller.abort();
-        reject(new Error(`Job timed out after ${timeoutMs}ms`));
+        reject(new Error(`Job timed out after ${timeoutLabel}`));
       }, timeoutMs);
       timeoutHandle.unref();
     });
     const result = await Promise.race([handlerPromise, timeoutPromise]);
     const summary = summaryOf(job.id, result);
+    execLogger.pushSystem('INFO', 'job completed');
+    const counts = await execLogger.flushFinal('SUCCESS');
     const duration = await rc.store.finishExecution({
       executionId,
       status: 'SUCCESS',
       startedAt,
       summary,
-    });
-    await safeLog(rc.store, rc.logger, job.id, executionId, 'INFO', 'job completed', {
-      duration_ms: duration,
+      logLines: counts.logLines,
+      warnCount: counts.warnCount,
+      errorCount: counts.errorCount,
     });
     rc.logger.info(`[CRONZIVO] ${job.id} completed in ${duration}ms`);
   } catch (error) {
     const message = sanitizeText(error, 500);
+    execLogger.pushSystem('ERROR', 'job failed', { error: message });
+    const counts = await execLogger.flushFinal('FAILED');
     let duration = 0;
     try {
       duration = await rc.store.finishExecution({
@@ -202,18 +231,18 @@ export const executeAndFinish = async (
         status: 'FAILED',
         startedAt,
         errorMessage: message,
+        logLines: counts.logLines,
+        warnCount: counts.warnCount,
+        errorCount: counts.errorCount,
       });
     } catch (finishError) {
       rc.logger.error(
         `[CRONZIVO] failed to finish execution ${executionId}: ${sanitizeText(finishError, 200)}`,
       );
     }
-    await safeLog(rc.store, rc.logger, job.id, executionId, 'ERROR', 'job failed', {
-      duration_ms: duration,
-      error: message,
-    });
     rc.logger.error(`[CRONZIVO] ${job.id} failed in ${duration}ms: ${message}`);
   } finally {
+    execLogger.dispose();
     if (timeoutHandle) clearTimeout(timeoutHandle);
     const current = rc.running.get(job.id);
     if (current?.executionId === executionId) rc.running.delete(job.id);

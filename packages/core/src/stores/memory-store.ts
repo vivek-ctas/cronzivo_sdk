@@ -237,6 +237,9 @@ export class MemoryCronStore implements CronStore {
       row.error_message = input.errorMessage
         ? sanitizeText(input.errorMessage, 500)
         : null;
+      if (input.logLines !== undefined) row.log_lines = input.logLines;
+      if (input.warnCount !== undefined) row.warn_count = input.warnCount;
+      if (input.errorCount !== undefined) row.error_count = input.errorCount;
       row.updated_at = finishedAt;
     }
     return duration;
@@ -281,16 +284,16 @@ export class MemoryCronStore implements CronStore {
     ]);
   }
 
-  async writeLog(input: WriteLogInput): Promise<void> {
-    let seq = 0;
-    if (input.executionId) {
+  private appendLogSync(input: WriteLogInput): void {
+    let seq = input.seq ?? 0;
+    if (input.executionId && input.seq === undefined) {
       const latest = this.logs
         .filter((row) => row.execution_id === input.executionId)
         .sort((a, b) => b.seq - a.seq)[0];
       seq = (latest?.seq ?? 0) + 1;
-      if (seq > DEFAULT_LOG_LINE_CAP) return;
     }
-    const now = new Date();
+    if (input.executionId && seq > DEFAULT_LOG_LINE_CAP) return;
+    const now = input.ts ?? new Date();
     this.logs.push({
       _id: this.nextId(),
       job_id: input.jobId,
@@ -303,6 +306,16 @@ export class MemoryCronStore implements CronStore {
       created_at: now,
       updated_at: now,
     });
+  }
+
+  async writeLog(input: WriteLogInput): Promise<void> {
+    this.appendLogSync(input);
+  }
+
+  async writeLogs(inputs: readonly WriteLogInput[]): Promise<void> {
+    for (const input of inputs) {
+      this.appendLogSync(input);
+    }
   }
 
   async listLogs(filter: LogFilter): Promise<Page<LogDoc>> {

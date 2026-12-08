@@ -58,6 +58,9 @@ export const executionView = (row: ExecutionDoc): ExecutionView => ({
   error_message: row.error_message,
   error: row.error_message ? { message: row.error_message } : null,
   summary: row.summary,
+  ...(row.log_lines !== undefined ? { log_lines: row.log_lines } : {}),
+  ...(row.warn_count !== undefined ? { warn_count: row.warn_count } : {}),
+  ...(row.error_count !== undefined ? { error_count: row.error_count } : {}),
 });
 
 export const logView = (row: {

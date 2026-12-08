@@ -85,6 +85,9 @@ export const executionDoc = (doc: Doc): ExecutionDoc => ({
   duration_ms: doc.duration_ms ?? null,
   error_message: doc.error_message ?? null,
   summary: doc.summary ?? null,
+  ...(typeof doc.log_lines === 'number' ? { log_lines: doc.log_lines } : {}),
+  ...(typeof doc.warn_count === 'number' ? { warn_count: doc.warn_count } : {}),
+  ...(typeof doc.error_count === 'number' ? { error_count: doc.error_count } : {}),
   created_at: doc.created_at ?? new Date(0),
   updated_at: doc.updated_at ?? new Date(0),
 });

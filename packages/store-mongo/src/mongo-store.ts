@@ -296,20 +296,22 @@ export class MongoCronStore implements CronStore {
       0,
       finishedAt.getTime() - input.startedAt.getTime(),
     );
+    const setFields: Record<string, unknown> = {
+      status: input.status,
+      finished_at: finishedAt,
+      duration_ms: duration,
+      summary: input.summary ? sanitizeText(input.summary, 500) : null,
+      error_message: input.errorMessage
+        ? sanitizeText(input.errorMessage, 500)
+        : null,
+      updated_at: finishedAt,
+    };
+    if (input.logLines !== undefined) setFields.log_lines = input.logLines;
+    if (input.warnCount !== undefined) setFields.warn_count = input.warnCount;
+    if (input.errorCount !== undefined) setFields.error_count = input.errorCount;
     await executions.updateOne(
       { execution_id: input.executionId },
-      {
-        $set: {
-          status: input.status,
-          finished_at: finishedAt,
-          duration_ms: duration,
-          summary: input.summary ? sanitizeText(input.summary, 500) : null,
-          error_message: input.errorMessage
-            ? sanitizeText(input.errorMessage, 500)
-            : null,
-          updated_at: finishedAt,
-        },
-      },
+      { $set: setFields },
     );
     return duration;
   }
@@ -368,17 +370,17 @@ export class MongoCronStore implements CronStore {
 
   async writeLog(input: WriteLogInput): Promise<void> {
     const { logs } = this.collections();
-    let seq = 0;
-    if (input.executionId) {
+    let seq = input.seq ?? 0;
+    if (input.executionId && input.seq === undefined) {
       const last = await logs
         .find({ execution_id: input.executionId })
         .sort({ seq: -1 })
         .limit(1)
         .next();
       seq = Number((last as any)?.seq ?? 0) + 1;
-      if (seq > DEFAULT_LOG_LINE_CAP) return;
     }
-    const now = new Date();
+    if (input.executionId && seq > DEFAULT_LOG_LINE_CAP) return;
+    const now = input.ts ?? new Date();
     await logs.insertOne({
       job_id: input.jobId,
       execution_id: input.executionId ?? null,
@@ -390,6 +392,46 @@ export class MongoCronStore implements CronStore {
       created_at: now,
       updated_at: now,
     } as unknown as Doc);
+  }
+
+  async writeLogs(inputs: readonly WriteLogInput[]): Promise<void> {
+    if (inputs.length === 0) return;
+    const { logs } = this.collections();
+    const seqByExec = new Map<string, number>();
+    const docs: Doc[] = [];
+
+    for (const input of inputs) {
+      let seq = input.seq ?? 0;
+      if (input.executionId && input.seq === undefined) {
+        if (!seqByExec.has(input.executionId)) {
+          const last = await logs
+            .find({ execution_id: input.executionId })
+            .sort({ seq: -1 })
+            .limit(1)
+            .next();
+          seqByExec.set(input.executionId, Number((last as any)?.seq ?? 0));
+        }
+        seq = (seqByExec.get(input.executionId) ?? 0) + 1;
+        seqByExec.set(input.executionId, seq);
+      }
+      if (input.executionId && seq > DEFAULT_LOG_LINE_CAP) continue;
+      const now = input.ts ?? new Date();
+      docs.push({
+        job_id: input.jobId,
+        execution_id: input.executionId ?? null,
+        seq,
+        level: input.level,
+        message: sanitizeText(input.message, 2000),
+        data: input.data ?? null,
+        ts: now,
+        created_at: now,
+        updated_at: now,
+      } as unknown as Doc);
+    }
+
+    if (docs.length > 0) {
+      await logs.insertMany(docs, { ordered: true });
+    }
   }
 
   async listLogs(filter: LogFilter): Promise<Page<LogDoc>> {

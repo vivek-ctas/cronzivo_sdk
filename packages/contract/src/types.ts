@@ -39,8 +39,15 @@ export interface JobCapabilities {
   update_schedule: boolean;
 }
 
+export type LogDetailPolicy = 'all' | 'failures' | 'minimal';
+export type LogDetailConfig = 'auto' | LogDetailPolicy;
+
 export interface CronJobLog {
   (level: LogLevel, message: string, data?: Record<string, unknown>): Promise<void>;
+  info(message: string, data?: Record<string, unknown>): Promise<void>;
+  warn(message: string, data?: Record<string, unknown>): Promise<void>;
+  error(message: string, data?: Record<string, unknown>): Promise<void>;
+  json(obj: unknown, level?: LogLevel): Promise<void>;
 }
 
 export interface CronJobContext {
@@ -61,6 +68,8 @@ export interface CronJobDefinition {
   defaultTimezone: string;
   concurrentSafe: boolean;
   timeoutMs?: number;
+  logDetail?: LogDetailPolicy;
+  captureConsole?: boolean;
   capabilities: JobCapabilities;
   handler: CronJobHandler;
 }
@@ -101,6 +110,9 @@ export interface ExecutionDoc {
   duration_ms: number | null;
   error_message: string | null;
   summary: string | null;
+  log_lines?: number;
+  warn_count?: number;
+  error_count?: number;
   created_at: Date;
   updated_at: Date;
 }
@@ -189,6 +201,9 @@ export interface FinishExecutionInput {
   startedAt: Date;
   summary?: string | null;
   errorMessage?: string | null;
+  logLines?: number;
+  warnCount?: number;
+  errorCount?: number;
 }
 
 export interface WriteLogInput {
@@ -197,6 +212,8 @@ export interface WriteLogInput {
   level: LogLevel;
   message: string;
   data?: Record<string, unknown> | null;
+  seq?: number;
+  ts?: Date;
 }
 
 export interface WriteAuditInput {
@@ -231,6 +248,7 @@ export interface CronStore {
   getLastExecutions(jobIds: readonly string[]): Promise<Map<string, ExecutionDoc>>;
   listExecutions(filter: ExecutionFilter): Promise<Page<ExecutionDoc>>;
   writeLog(input: WriteLogInput): Promise<void>;
+  writeLogs?(inputs: readonly WriteLogInput[]): Promise<void>;
   listLogs(filter: LogFilter): Promise<Page<LogDoc>>;
   writeAudit(input: WriteAuditInput): Promise<void>;
   listAudit(filter: AuditFilter): Promise<Page<AuditDoc>>;
@@ -283,6 +301,9 @@ export interface ExecutionView {
   error_message: string | null;
   error: { message: string } | null;
   summary: string | null;
+  log_lines?: number;
+  warn_count?: number;
+  error_count?: number;
 }
 
 export interface LogView {
@@ -367,6 +388,7 @@ export interface CronzivoConfig {
   reconcileSec: number;
   executionLeaseMs: number;
   defaultTimeoutMs: number;
+  logDetail?: LogDetailConfig;
   autoConnect: {
     enabled: boolean;
     apiUrl: string;
